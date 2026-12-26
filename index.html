@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作業ログ→発信ネタ変換ボード</title>
+<meta name="description" content="副業の作業・数字・失敗・気づきを短く記録すると、note記事の骨子、X投稿、Threads投稿の型に当てはめた下書きと、外部AIに貼る依頼文を作れる無料ツール。AI APIは使わず、データはブラウザ内に保存されます。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <h1>作業ログ→発信ネタ変換ボード</h1>
+    <p class="subtitle">やったことを1行残すだけ。あとでnote・X・Threadsの型に当てはめて、発信ネタに変えます。</p>
+  </div>
+  <div class="top-actions">
+    <button id="btn-sample" type="button">サンプルを入れる</button>
+    <button id="btn-export-json" type="button">JSON書き出し</button>
+    <label class="file-btn">JSON読み込み<input id="file-import" type="file" accept=".json,application/json" hidden></label>
+  </div>
+</header>
+
+<main>
+  <section aria-label="作業ログを追加">
+    <h2>1. 作業ログを残す</h2>
+    <p class="note">「やったこと」だけでも大丈夫です。数字・失敗・気づきがあると、発信の材料として強くなります。書いていないことは、変換時に［ ］の穴埋めとして残ります（勝手に作られません）。</p>
+    <form id="add-form">
+      <div class="row">
+        <label>日付<input id="f-date" type="date" required></label>
+        <label>やったこと（必須）<input id="f-did" required maxlength="200" placeholder="例：note記事の無料部分を書き直した"></label>
+      </div>
+      <div class="row">
+        <label>数字（任意）<input id="f-numbers" maxlength="200" placeholder="例：PV 12→18、購入 0、作業30分"></label>
+        <label>失敗・つまずき（任意）<input id="f-failure" maxlength="200" placeholder="例：見出しが長すぎて途中で止まった"></label>
+      </div>
+      <div class="row">
+        <label>気づき（任意）<input id="f-insight" maxlength="200" placeholder="例：結論を先に書くと手が止まらない"></label>
+        <label>次にやること（任意）<input id="f-next" maxlength="200" placeholder="例：明日、冒頭3行だけ直す"></label>
+      </div>
+      <button type="submit" class="primary">ログを追加する</button>
+      <p id="add-message" class="message" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section aria-label="作業ログ一覧">
+    <div class="section-head">
+      <h2>2. 発信に使うログを選ぶ</h2>
+      <div class="section-actions">
+        <button id="btn-select-latest" type="button">最新1件を選ぶ</button>
+        <button id="btn-clear-selection" type="button">選択を外す</button>
+      </div>
+    </div>
+    <p class="note">チェックしたログ（複数可）が、下の変換の材料になります。1件なら「今日の記録」、複数なら「数日分のまとめ」として型に当てはめます。</p>
+    <div id="log-list" class="log-list"></div>
+    <p id="logs-empty" class="empty" hidden>まだログがありません。上のフォームから追加するか、「サンプルを入れる」で動きを試せます。</p>
+  </section>
+
+  <section aria-label="発信ネタに変換">
+    <h2>3. 型に当てはめてコピーする</h2>
+    <p id="convert-empty" class="empty">ログを選ぶと、ここに下書きができます。</p>
+    <div id="convert-area" hidden>
+      <div class="tabs" role="tablist" aria-label="変換の種類">
+        <button type="button" class="tab" data-tab="note" role="tab" aria-selected="true">note記事の骨子</button>
+        <button type="button" class="tab" data-tab="x" role="tab" aria-selected="false">X投稿の下書き</button>
+        <button type="button" class="tab" data-tab="threads" role="tab" aria-selected="false">Threads投稿の下書き</button>
+        <button type="button" class="tab" data-tab="ai" role="tab" aria-selected="false">外部AIへの依頼文</button>
+        <button type="button" class="tab" data-tab="stock" role="tab" aria-selected="false">投稿ストック用</button>
+      </div>
+      <p id="tab-note" class="note"></p>
+      <label class="sr-only" for="output">生成された下書き（編集できます）</label>
+      <textarea id="output" rows="16" spellcheck="false"></textarea>
+      <div class="output-actions">
+        <span id="char-count" class="note"></span>
+        <span class="spacer"></span>
+        <button id="btn-regenerate" type="button">型に戻す（編集を破棄）</button>
+        <button id="btn-copy" type="button" class="primary">コピーする</button>
+      </div>
+      <p id="copy-message" class="message" role="status" aria-live="polite"></p>
+      <p class="note">下書きはそのまま投稿する完成文ではありません。［ ］を自分の言葉で埋め、数字が合っているか確認してから使ってください。外部AIへの依頼文は、ChatGPTやClaudeなど普段使うAIに貼るための文です（このツール自体はAIを使いません）。</p>
+    </div>
+  </section>
+
+  <section class="guide" aria-label="使い方">
+    <h2>使い方（3ステップ）</h2>
+    <ol>
+      <li>作業が終わったら、「やったこと」を1行だけ残します。数字や失敗もあれば一緒に。</li>
+      <li>発信したい日にログを選び、note・X・Threadsの型に当てはめた下書きをコピーします。</li>
+      <li>［ ］を埋めて自分の言葉に直すか、「外部AIへの依頼文」をAIに貼って整えてもらいます。</li>
+    </ol>
+    <p class="note">データはこのブラウザの中だけに保存され、サーバーには送信されません。端末を変える前や定期的に「JSON書き出し」でバックアップしてください。同じ文の連投は避け、言い換えと間隔をあけて投稿してください。自動投稿はしません。</p>
+  </section>
+
+  <section class="funnel" aria-label="作った人の記録">
+    <h2>作った人の記録</h2>
+    <p>このツールは、仕事をしながら副業を仕組み化しようとしている「ただの社会人」が、作業記録を発信ネタに変える手間を減らすために作りました。無料で使えます。</p>
+    <ul>
+      <li><a href="https://note.com/normal_worker229" target="_blank" rel="noopener">note「ただの社会人」の記事一覧</a></li>
+      <li><a href="https://note.com/normal_worker229/n/n0497e936bf62" target="_blank" rel="noopener">AIへの依頼文テンプレ（500円記事シリーズ2本目）</a></li>
+      <li><a href="https://note.com/normal_worker229/n/n4e1101f1d99e" target="_blank" rel="noopener">記事テーマの採点シート（500円記事シリーズ1本目）</a></li>
+      <li><a href="https://normalworker922-ux.github.io/post-stock-manager/" target="_blank" rel="noopener">無料ツール：投稿ストック管理</a></li>
+      <li><a href="https://normalworker922-ux.github.io/note-dashboard/" target="_blank" rel="noopener">無料ツール：note記事の数字記録＆転換率ダッシュボード</a></li>
+      <li><a href="https://normalworker922-ux.github.io/today-one-board/" target="_blank" rel="noopener">無料ツール：副業タスク「今日の1つ」ボード</a></li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>本ツールは現状のまま提供され、データの消失や副業・発信の成果を保証しません。入力データは利用者のブラウザ内にのみ保存されます。生成された下書きの内容は、投稿前にご自身で確認してください。</p>
+</footer>
+
+<dialog id="log-editor">
+  <form method="dialog" id="log-form">
+    <h2>ログを編集</h2>
+    <div class="row">
+      <label>日付<input id="e-date" type="date" required></label>
+      <label>やったこと（必須）<input id="e-did" required maxlength="200"></label>
+    </div>
+    <label>数字（任意）<input id="e-numbers" maxlength="200"></label>
+    <label>失敗・つまずき（任意）<input id="e-failure" maxlength="200"></label>
+    <label>気づき（任意）<input id="e-insight" maxlength="200"></label>
+    <label>次にやること（任意）<input id="e-next" maxlength="200"></label>
+    <div class="dialog-actions">
+      <button type="button" id="e-delete" class="danger">このログを削除</button>
+      <span class="spacer"></span>
+      <button type="button" data-close>キャンセル</button>
+      <button type="submit" class="primary">保存する</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
